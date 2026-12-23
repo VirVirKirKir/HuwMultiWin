@@ -151,17 +151,13 @@ public class MainForm : Form
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            if (root.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("dirs", out var dirs) && dirs.ValueKind == JsonValueKind.Array)
             {
-                foreach (var el in root.EnumerateArray()) AddListItem(el);
+                foreach (var el in dirs.EnumerateArray()) AddDirItem(el);
             }
-            else if (root.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
             {
-                foreach (var el in files.EnumerateArray()) AddListItem(el);
-            }
-            else if (root.TryGetProperty("dirs", out var dirs) && dirs.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var el in dirs.EnumerateArray()) AddListItem(el);
+                foreach (var el in files.EnumerateArray()) AddFileItem(el);
             }
 
             _currentPath = path;
@@ -175,17 +171,31 @@ public class MainForm : Form
         }
     }
 
-    private void AddListItem(JsonElement el)
+    private void AddDirItem(JsonElement el)
     {
-        string name = el.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+        string href = el.TryGetProperty("href", out var h) ? h.GetString() ?? "" : "";
+        string name = href.TrimEnd('/');
         if (string.IsNullOrEmpty(name)) return;
-        long size = el.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
-        bool isDir = el.TryGetProperty("dir", out var d) && d.GetBoolean();
+        long size = el.TryGetProperty("sz", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
 
         var item = new ListViewItem(name);
-        item.SubItems.Add(isDir ? "" : FormatSize(size));
-        item.SubItems.Add(isDir ? "Папка" : "Файл");
-        item.Tag = isDir;
+        item.SubItems.Add(FormatSize(size));
+        item.SubItems.Add("Папка");
+        item.Tag = true;
+        _list.Items.Add(item);
+    }
+
+    private void AddFileItem(JsonElement el)
+    {
+        string name = el.TryGetProperty("href", out var h) ? h.GetString() ?? "" :
+                      el.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+        if (string.IsNullOrEmpty(name)) return;
+        long size = el.TryGetProperty("sz", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
+
+        var item = new ListViewItem(name);
+        item.SubItems.Add(FormatSize(size));
+        item.SubItems.Add("Файл");
+        item.Tag = false;
         _list.Items.Add(item);
     }
 
